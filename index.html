@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Reviewer MIS - Automated Flashcards</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #0b0f19;
+            --panel-bg: rgba(22, 30, 49, 0.7);
+            --border-glow: #3b82f6;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --neon-green: #10b981;
+            --neon-amber: #f59e0b;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-main);
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.08) 0%, transparent 50%);
+            color: var(--text-primary);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #app-container {
+            width: 100%;
+            max-width: 850px;
+            text-align: center;
+        }
+
+        .title-banner {
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 5px;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .meta-counter {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 25px;
+        }
+
+        .stage-area {
+            perspective: 1000px;
+            margin-bottom: 30px;
+            width: 100%;
+            height: 380px;
+        }
+
+        .flip-card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        .flip-card.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 24px;
+            padding: 40px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .card-front {
+            background: linear-gradient(145deg, #131a2e, #0b0f19);
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        .card-back {
+            background: linear-gradient(145deg, #0a1820, #0f2b2c);
+            border-color: rgba(16, 185, 129, 0.3);
+            transform: rotateY(180deg);
+        }
+
+        .hint-text {
+            font-size: 0.8rem;
+            color: var(--border-glow);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+
+        .card-back .hint-text {
+            color: var(--neon-green);
+        }
+
+        .question-text {
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1.5;
+            color: var(--text-primary);
+        }
+
+        .answer-text {
+            font-size: 1.6rem;
+            font-weight: 800;
+            line-height: 1.4;
+            color: var(--neon-green);
+            text-shadow: 0 0 15px rgba(16, 185, 129, 0.2);
+        }
+
+        .navigation-cluster {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .control-trigger {
+            background: var(--border-glow);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            border-radius: 12px;
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .control-trigger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.3);
+        }
+
+        .control-trigger.secondary {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .control-trigger.secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-primary);
+        }
+
+        .control-trigger.warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--neon-amber);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .control-trigger.warning:hover {
+            background: rgba(245, 158, 11, 0.2);
+            box-shadow: 0 5px 15px rgba(245, 158, 11, 0.2);
+        }
+
+        .control-trigger:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        /* --- SHEET VIEW CONFIGURATIONS --- */
+        #all-answers-sheet {
+            display: none;
+            text-align: left;
+            background: var(--panel-bg);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            padding: 35px;
+            margin-top: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .sheet-entry {
+            padding: 15px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .sheet-entry:last-child {
+            border-bottom: none;
+        }
+
+        .sheet-q {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .sheet-a {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--neon-green);
+            font-family: 'Fira Code', monospace;
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div class="title-banner">Final Reviewer MIS</div>
+    <div class="meta-counter" id="meta-view">CARD <span id="display-number">1</span> OF 100</div>
+
+    <div class="stage-area" id="card-stage">
+        <div class="flip-card" id="card-element" onclick="toggleCardFlip()">
+            <div class="card-face card-front">
+                <div class="hint-text">Click card to reveal answer</div>
+                <div id="current-question-text" class="question-text"></div>
+            </div>
+            <div class="card-face card-back">
+                <div class="hint-text">Correct Answer</div>
+                <div id="current-answer-text" class="answer-text"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="all-answers-sheet">
+        <div style="font-size: 1.3rem; font-weight: 800; color: var(--border-glow); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px; margin-bottom: 15px;">
+            COMPLETE ASSESSMENT ANSWER KEY
+        </div>
+        <div id="sheet-items-container"></div>
+    </div>
+
+    <div class="navigation-cluster">
+        <button class="control-trigger secondary" id="prev-btn" onclick="navigateCard(-1)">Previous</button>
+        <button class="control-trigger secondary" id="shuffle-btn" onclick="shuffleDeck()">Shuffle Deck</button>
+        <button class="control-trigger" id="next-btn" onclick="navigateCard(1)">Next Card</button>
+        <button class="control-trigger warning" id="reveal-all-btn" onclick="toggleAnswersSheet()">Reveal All Answers</button>
+    </div>
+</div>
+
+<script>
+const flashcardDataset = [
+    // --- HANDOUT 4: EUC & OFFICE AUTOMATION ---
+    { q: "What computing environment allows non-programmers to develop and deploy operational business applications?", a: "End-User Computing (EUC)" },
+    { q: "What is the primary overarching objective of End-User Computing (EUC)?", a: "Allowing users to better control their computing environment without real developers" },
+    { q: "Which tool suite represents a software packaging element under Desktop Operating Systems and Applications?", a: "Microsoft Office Suite" },
+    { q: "EUC solutions highlighting mobility and connectivity offered 'as-a-service' over 'as-a-product' are:", a: "Virtual Desktops and Applications" },
+    { q: "The trend popularized by Virtual Desktops that removes strict local physical device profiles is:", a: "Bring Your Own Device (BYOD)" },
+    { q: "End-User Development (EUD) is defined as a practice where end-users build systems with what support?", a: "Support of IT professionals and professional systems developers" },
+    { q: "Which resource is explicitly mentioned as necessary to give users access to during EUD?", a: "Elevated data access and network workstations" },
+    { q: "How does EUC help minimize an organization's reliance on additional IT human resources?", a: "By overcoming the shortage of DP professionals via software training tools" },
+    { q: "Why does the problem of application implementation go away when users develop their own systems?", a: "Because the process of implementation is effectively transferred directly to the user" },
+    { q: "What risk explains why end-user developed software is often of questionable quality?", a: "Errors in analysis due to poorly trained end-users" },
+    { q: "Why is maintenance of end-user developed systems difficult and expensive?", a: "Inadequate or non-existent documentation due to lack of formal analysis training" },
+    { q: "What percentage of spreadsheets used in corporate decision support systems have been shown to contain errors?", a: "As many as 38%" },
+    { q: "What class of EUC tools consists of pre-written software marketed commercially and customizable via parameters?", a: "Application Packages" },
+    { q: "Which tool is explicitly classified as a Fourth-Generation Programming Language (4GL) for end-users?", a: "SQL query language used for managing databases" },
+    { q: "Spreadsheets, statistical packages, and decision support engines belong to which class of tools?", a: "Data Handling Tools" },
+    { q: "Diary management, directories, and project tracking tools are classified under:", a: "Office Automation Tools" },
+    { q: "Expert systems, data mining frameworks, and information retrieval environments are:", a: "Knowledge Management Tools" },
+    { q: "What is the complete integration of basic office requirements for a department within an organization called?", a: "Office Automation" },
+    { q: "An Office Information System (OIS) uses software, hardware, and networks primarily to improve what?", a: "Workflow and communication of office workers" },
+    { q: "Operations activated by a single function key or sequence (e.g., Cut, Copy, Delete) are known as:", a: "Functions" },
+    { q: "Software providing specific capabilities other than common tools, like AutoCAD, is classified as:", a: "Process Software" },
+    { q: "Which system provides capability for organized electronic storage of info in general categories or files?", a: "Database Management software" },
+    { q: "What software tool automatically adjusts starting, ending, and milestone dates based on parameter changes?", a: "Project Management software" },
+    { q: "Which tool is explicitly stated as being integrated across platforms and considered a minor consideration?", a: "Calendar software" },
+
+    // --- HANDOUT 11: GDSS & ESS ---
+    { q: "What system was defined in the late 1980s to handle complications arising from group decision meetings?", a: "Group Decision Support System (GDSS)" },
+    { q: "A Group Decision Support System (GDSS) primarily helps organization managers and executives reach a:", a: "Consensus during collective opinion events" },
+    { q: "What specific group problem does a GDSS mitigate by reducing conformity pressures?", a: "Groupthink" },
+    { q: "By allocating appropriate responsibilities to each collaborator, a GDSS optimizes:", a: "Group dynamics" },
+    { q: "Which GDSS element explicitly addresses meeting agendas, end goals, and future collaboration timelines?", a: "Pre-Planning" },
+    { q: "What element in a GDSS eliminates 'office politics' by preventing the dismissal of ideas based on author status?", a: "Evaluation Objectivity" },
+    { q: "Why is GDSS documentation highly critical for geographically challenged members?", a: "It logs meeting minutes and resulting group decisions" },
+    { q: "Which characteristic describes a baseline limitation of using a GDSS?", a: "Digitized input is strictly required from participants" },
+    { q: "Why can high-end GDSS configuration frameworks become a severe disadvantage?", a: "Facility maintenance costs may be high" },
+    { q: "What complication arises if a GDSS requires an expert systems facilitator?", a: "Deciding whether to train from existing staff or hire project-based assets" },
+    { q: "In the GDSS information systems trifecta, what does the 'Persware/Peopleware' component represent?", a: "Collaborators along with facilitators and operators" },
+    { q: "The hardware characteristic of a GDSS redefines traditional profiles by incorporating:", a: "Conference facilities, audiovisual gear, and network configurations" },
+    { q: "Which GDSS software tool eliminates office politics by making submissions and votes confidential?", a: "Electronic Brainstorming features" },
+    { q: "What GDSS tool has the explicit capability to weigh each collaborator's vote before finalization?", a: "Stakeholder Identification tool" },
+    { q: "What tool allows a GDSS to reduce a specific problem or concern into distinct, clear interpretations?", a: "Group Dictionaries" },
+    { q: "Why was the Executive Support System (ESS) developed separately from the department-level DSS?", a: "Based on the fact that DSS implementations are specific to select personnel and departments" },
+    { q: "Data utilized within an ESS is mostly external because executive decisions are made in the context of:", a: "The world outside the organization" },
+    { q: "What role allows an ESS to sift through vast volumes of data to help an executive avoid being overwhelmed?", a: "Information Filtering" },
+    { q: "An ESS supports the three basic roles of an executive, which are interpersonal, informational, and:", a: "Decisional roles" },
+    { q: "Why is an Executive Support System (ESS) considered an 'oversimplified' information system?", a: "It does not need in-depth computer experience to use" },
+    { q: "Which issue represents a clear data integrity disadvantage of using an ESS?", a: "External data inside the database may not produce accurate or correct results" },
+
+    // --- HANDOUT 10: DSS ---
+    { q: "A Decision Support System (DSS) creates output by combining large data volumes with what?", a: "Analytical models and tools" },
+    { q: "When comparing frameworks, standard MIS produces routine reports, whereas a DSS handles:", a: "Big, one-time decisions" },
+    { q: "Which factor represents the dominant axis in the conceptual framework of any DSS?", a: "Dominant technological component" },
+    { q: "What are the four traditional core components that constitute a Decision Support System?", a: "User Interface, Database, Models/Tools, and Architecture/Network" },
+    { q: "Which specific type of DSS emphasizes the access and manipulation of a data model for potential situations?", a: "Model-Driven DSS" },
+    { q: "A Data-Driven DSS heavily emphasizes the access and manipulation of large data sets using tools like:", a: "Executive Information Systems (EIS)" },
+    { q: "Which system is fundamentally a modern alternative name for a Document-Driven DSS?", a: "Knowledge Management System" },
+    { q: "What type of documents does a Document-Driven DSS primarily help managers retrieve and analyze?", a: "Unstructured digital documents and web pages" },
+    { q: "A Knowledge-Driven DSS processes stored data to reveal hidden patterns and relationships via:", a: "Data mining" },
+    { q: "What type of system is a Communications-Driven and Group DSS considered due to its structural blends?", a: "Hybrid system" },
+    { q: "A DSS targeted at personas entirely outside the organization (e.g., investors, suppliers) is classified as:", a: "Inter-Organizational DSS" },
+    { q: "Most legacy or standard corporate decision support systems are functionally classified as:", a: "Intra-Organizational DSS" },
+    { q: "What type of DSS is engineered to resolve recurring decision tasks inside highly specific industrial domains?", a: "Function-Specific DSS" },
+
+    // --- HANDOUT 9: HRIS & STRATEGIC PRODUCTION ---
+    { q: "What type of information system handles the acquisition, allocation, and maintenance of the workforce?", a: "Tactical Human Resource Information System" },
+    { q: "Writing job descriptions and defining conditions or performance standards is handled by:", a: "Job Analysis and Design Systems" },
+    { q: "Recruiting systems coordinate processes to provide a qualified pool of applicants based on data from:", a: "Position control systems and job analysis units" },
+    { q: "Which system relies on budget variables and job layout descriptions to devise employee payment programs?", a: "Compensation and Benefit Systems" },
+    { q: "What is the critical structural objective of an enterprise Succession Planning System?", a: "Ensuring replacements for key organizational positions are available at all times" },
+    { q: "Unlike tactical HRIS which targets specific roles, a Strategic HRIS manages the workforce as a:", a: "Whole" },
+    { q: "Which system uses long-term forecasted estimates like workforce supply, demand, and required specializations?", a: "Workforce Planning Systems" },
+    { q: "Labor Negotiation Systems rely on generated ad hoc logs to evaluate corporate standpoints relative to:", a: "Labor unions" },
+    { q: "Decisions within a Strategic Production Information System require information tracking because they commit:", a: "Large amounts of capital and resources over a long period of time" },
+    { q: "Which system processes objective external data regarding labor costs, manpower availability, and property taxation?", a: "Site Planning and Selection System" },
+    { q: "What system allows top managers to evaluate if a production technology delivers high strategic advantages?", a: "Technology Planning and Assessment System" },
+    { q: "What operations management concept is fundamentally handled by a Process Positioning System?", a: "Vertical integration" },
+    { q: "Which system integrates data from site selection, technology assessment, and process positioning to determine material costs?", a: "Facility Design System" },
+
+    // --- HANDOUT 7 & 8: TACTICAL ACCOUNTING & TELECOMMUNICATIONS ---
+    { q: "What budgeting systems permit tracking actual revenues against expenses to produce baseline future projections?", a: "Tactical accounting and financial information systems" },
+    { q: "What specific cash-based asset application generates monthly projections of incoming and outgoing money?", a: "Cash Management System" },
+    { q: "Tactical marketing information systems work in tandem with operational systems primarily through:", a: "Processing of operational data" },
+    { q: "Analyzing operating territories and checking salesperson progress against metrics is handled by:", a: "Sales Management System" },
+    { q: "Which system determines delivery timeframes, time lags, and reliability ratings across distribution pipelines?", a: "Distribution Channel System" },
+    { q: "What system creates long-term market trajectories using historical records, economic variables, and weather parameters?", a: "Sales Forecasting System" },
+    { q: "Business telecommunication where info moves from superiors down through structural hierarchies is:", a: "Internal, Downward" },
+    { q: "What communication path is active when an accounting clerk routes a budget spreadsheet to a senior manager?", a: "Internal, Upward" },
+    { q: "Which network structure permits only a single central node to distribute and receive communications?", a: "Wheel Network" },
+    { q: "What baseline operational hazard threatens a corporate network structured as a Chain Network?", a: "It may suffer from misinformation due to the length of the command chain" },
+    { q: "Which network topology is also known as the 'All-Channel Network' and features maximum member participation?", a: "Star Network" },
+    { q: "The business practice of introducing new digital middlemen like review sites to help an enterprise flourish is:", a: "Reintermediation" },
+    { q: "What is the primary function of a standard corporate Transaction Processing System (TPS)?", a: "To record, process, validate, and store business functional transactions" },
+    { q: "In transaction processing, what are physical documents created at the precise point a transaction occurs called?", a: "Source documents" },
+    { q: "What are the two foundational structural modes used to record transaction entries in a TPS?", a: ["Batch mode", "Online mode"] },
+    { q: "Why can online transaction processing (OLTP) routines not be run directly off standard flash drives?", a: "Accumulated data needs a much bigger disk capacity than flash drives offer" },
+
+    // --- HANDOUT 6: ELECTRONIC COMMUNICATION SYSTEMS ---
+    { q: "What type of information system provides fast and inexpensive channels using telephony, networks, and the internet?", a: "Electronic Communication System" },
+    { q: "Electronic communication systems that require all participants to be present simultaneously are:", a: "Synchronous" },
+    { q: "Which mechanism represents a definitive asynchronous electronic communication system application?", a: "Email and online forums" },
+    { q: "Electronic conferencing architectures that establish communication lines linking exactly two points are:", a: "Point-to-Point" },
+    { q: "What system assists with the creation, organization, and structural facilitation of operational meetings?", a: "Electronic Meeting System" },
+    { q: "A discussion system that forces a user to actively log in or execute an action to see new threads uses:", a: "Pull Technologies" },
+    { q: "What technology routes discussion streams directly to the end-user profile without requiring retrieval actions?", a: "Push Technologies" },
+    { q: "CDs, DVDs, and physical flash drives used to deploy digital documents are classified under Electronic Publishing as:", a: "Portable Electronic Media" },
+    { q: "Wholly internet-reliant publishing implementations like corporate blogs and vlogs are classified as:", a: "New Media" },
+    { q: "Which baseline security mechanism is explicitly used to combat data piracy in digital publishing systems?", a: "Encryption of published documents" }
+];
+
+let deck = [];
+let currentCardIndex = 0;
+let sheetViewActive = false;
+
+function shuffleArray(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+function initReviewer() {
+    deck = flashcardDataset.map(item => ({ question: item.q, answer: item.a }));
+    shuffleArray(deck);
+    displayCard();
+    populateAnswerKeySheet();
+}
+
+function displayCard() {
+    const card = document.getElementById('card-element');
+    card.classList.remove('is-flipped');
+    
+    document.getElementById('display-number').innerText = currentCardIndex + 1;
+    document.getElementById('current-question-text').innerText = deck[currentCardIndex].question;
+    document.getElementById('current-answer-text').innerText = deck[currentCardIndex].answer;
+    
+    document.getElementById('prev-btn').disabled = (currentCardIndex === 0);
+    document.getElementById('next-btn').disabled = (currentCardIndex === deck.length - 1);
+}
+
+function toggleCardFlip() {
+    document.getElementById('card-element').classList.toggle('is-flipped');
+}
+
+function navigateCard(step) {
+    currentCardIndex += step;
+    if (currentCardIndex >= 0 && currentCardIndex < deck.length) {
+        displayCard();
+    }
+}
+
+function shuffleDeck() {
+    currentCardIndex = 0;
+    shuffleArray(deck);
+    displayCard();
+}
+
+function populateAnswerKeySheet() {
+    const container = document.getElementById('sheet-items-container');
+    container.innerHTML = flashcardDataset.map((item, index) => `
+        <div class="sheet-entry">
+            <div class="sheet-q">${index + 1}. ${item.q}</div>
+            <div class="sheet-a">&gt;&gt; ${item.a}</div>
+        </div>
+    `).join('');
+}
+
+function toggleAnswersSheet() {
+    const cardStage = document.getElementById('card-stage');
+    const answersSheet = document.getElementById('all-answers-sheet');
+    const metaView = document.getElementById('meta-view');
+    const prevBtn = document.getElementById('prev-btn');
+    const shuffleBtn = document.getElementById('shuffle-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const toggleBtn = document.getElementById('reveal-all-btn');
+
+    if (!sheetViewActive) {
+        cardStage.style.display = 'none';
+        metaView.style.display = 'none';
+        prevBtn.style.display = 'none';
+        shuffleBtn.style.display = 'none';
+        nextBtn.style.display = 'none';
+        answersSheet.style.display = 'block';
+        toggleBtn.innerText = "Return to Flashcards";
+        sheetViewActive = true;
+    } else {
+        cardStage.style.display = 'block';
+        metaView.style.display = 'block';
+        prevBtn.style.display = 'block';
+        shuffleBtn.style.display = 'block';
+        nextBtn.style.display = 'block';
+        answersSheet.style.display = 'none';
+        toggleBtn.innerText = "Reveal All Answers";
+        sheetViewActive = false;
+        displayCard();
+    }
+}
+
+initReviewer();
+</script>
+</body>
+</html>
